@@ -14,16 +14,16 @@ Precisa de Java 21 e Node 24 (a partir do 24.15) ou 22 (a partir do 22.22.3).
 
 Pelo IntelliJ: abra a pasta `back`, escreva `h2` em *Active profiles* na configuração de execução e rode `RosaPixelApplication`.
 
-Pelo terminal, com o Maven instalado:
+Pelo terminal, sem precisar instalar o Maven:
 
 ```powershell
 cd back
-mvn spring-boot:run "-Dspring-boot.run.profiles=h2"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"
 ```
 
-O perfil `h2` guarda os dados na pasta `back/dados`. Para usar PostgreSQL, com o Docker aberto, rode `docker compose up -d` dentro de `back` e depois `mvn spring-boot:run`, sem o perfil.
+O perfil `h2` guarda os dados na pasta `back/dados`. Para usar PostgreSQL, com o Docker aberto, rode `docker compose up -d` dentro de `back` e depois `.\mvnw.cmd spring-boot:run`, sem o perfil.
 
-Os arquivos `mvnw` só funcionam depois de rodar uma vez `mvn wrapper:wrapper`.
+Na primeira vez, o `mvnw` baixa o Maven sozinho. Se ele reclamar de `JAVA_HOME`, mostre onde está o Java antes de rodar, por exemplo: `$env:JAVA_HOME = "C:\caminho\do\jdk"`. No Linux e no Mac, troque `.\mvnw.cmd` por `sh mvnw`.
 
 **2. Front** (porta 4200), em outro terminal
 
@@ -35,7 +35,7 @@ npm start
 
 Abra http://localhost:4200.
 
-**Testes:** `mvn test` no back, `npm test` no front.
+**Testes:** `.\mvnw.cmd test` no back, `npm test` no front.
 
 ## Ligar a IA e o Google
 
