@@ -84,6 +84,31 @@ class FluxoPrincipalTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void senhaErradaMuitasVezesPedeUmaPausaSoParaQuemErrou() throws Exception {
+        cadastrar("pausa@exemplo.com");
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(login("pausa@exemplo.com", "senha-errada", "203.0.113.1")).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(login(" PAUSA@exemplo.com", "senha-de-teste", "203.0.113.1"))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.mensagem").isNotEmpty());
+        mvc.perform(login("pausa@exemplo.com", "senha-de-teste", "203.0.113.2")).andExpect(status().isOk());
+    }
+
+    @Test
+    void limitaCadastrosDoMesmoLugar() throws Exception {
+        for (int i = 0; i <= 10; i++) {
+            mvc.perform(post("/api/auth/cadastro").header("X-Forwarded-For", "203.0.113.3").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nome\":\"Teste\",\"email\":\"massa" + i + "@exemplo.com\",\"senha\":\"senha-de-teste\"}"))
+                    .andExpect(i < 10 ? status().isCreated() : status().isTooManyRequests());
+        }
+    }
+
+    private static MockHttpServletRequestBuilder login(String email, String senha, String endereco) {
+        return post("/api/auth/login").header("X-Forwarded-For", endereco).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"senha\":\"" + senha + "\"}");
+    }
+
     private String cadastrar(String email) throws Exception {
         String resposta = mvc.perform(post("/api/auth/cadastro").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Teste\",\"email\":\"" + email + "\",\"senha\":\"senha-de-teste\"}"))

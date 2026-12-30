@@ -67,11 +67,15 @@ Para o Google: no Google Cloud Console, crie um *OAuth client ID* do tipo *Web a
 
 A instalação só funciona no site publicado, com HTTPS. `npm run build` gera o front em `front/dist/rosa-pixel/browser`. O mais simples é publicar front e back no mesmo domínio, com `/api` apontando para o back e os outros endereços caindo em `index.html`.
 
-O proxy precisa enviar ao back os cabeçalhos `X-Forwarded-Proto` e `X-Forwarded-Host`, trocando os que vierem de fora. Sem eles, entrar e salvar dão erro 403; nesse caso, coloque o endereço do site em `ORIGENS` (por exemplo, `https://app.exemplo.com`). Um texto longo pode levar até 2 minutos na IA, então deixe o tempo limite do proxy acima disso.
+O proxy precisa enviar ao back os cabeçalhos `X-Forwarded-Proto` e `X-Forwarded-Host`, trocando os que vierem de fora. Sem eles, entrar e salvar dão erro 403; nesse caso, coloque o endereço do site em `ORIGENS` (por exemplo, `https://app.exemplo.com`).
+
+Envie também o `X-Forwarded-For`, só com o endereço de quem fez o pedido e sem aproveitar o que veio de fora. É com ele que o back limita as tentativas: 5 senhas erradas pedem uma pausa de 15 minutos, e cada endereço cria até 10 contas por hora. Sem ele, todo mundo conta como uma pessoa só.
+
+Um texto longo pode levar até 2 minutos na IA, então deixe o tempo limite do proxy acima disso.
 
 - Android: abrir o link no Chrome e tocar em *Instalar app*
 - iPhone: abrir no Safari, *Compartilhar*, *Adicionar à Tela de Início*
 
 ## Antes de abrir para outras pessoas
 
-Ainda falta: recuperar senha, confirmar e-mail, limitar tentativas de login, enviar lembretes e escrever a política de privacidade (a Play Store exige).
+Ainda falta: recuperar senha, confirmar e-mail, enviar lembretes e escrever a política de privacidade (a Play Store exige).

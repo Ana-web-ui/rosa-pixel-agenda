@@ -26,17 +26,21 @@ public class ContaService {
     private final PasswordEncoder senhas;
     private final JwtEncoder tokens;
     private final GoogleService google;
+    private final LimiteDeTentativas limite;
     private final String hashFalso;
 
-    public ContaService(UsuarioRepository usuarios, PasswordEncoder senhas, JwtEncoder tokens, GoogleService google) {
+    public ContaService(UsuarioRepository usuarios, PasswordEncoder senhas, JwtEncoder tokens, GoogleService google,
+            LimiteDeTentativas limite) {
         this.usuarios = usuarios;
         this.senhas = senhas;
         this.tokens = tokens;
         this.google = google;
+        this.limite = limite;
         this.hashFalso = senhas.encode(UUID.randomUUID().toString());
     }
 
-    public Sessao cadastrar(String nome, String email, String senha) {
+    public Sessao cadastrar(String nome, String email, String senha, String endereco) {
+        limite.antesDoCadastro(endereco);
         // O BCrypt aceita até 72 bytes, e uma letra com acento ocupa 2.
         if (senha.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Essa senha é longa demais.");
@@ -47,13 +51,15 @@ public class ContaService {
         return abrir(usuarios.save(new Usuario(nome.trim(), normalizar(email), senhas.encode(senha), null)));
     }
 
-    public Sessao entrar(String email, String senha) {
+    public Sessao entrar(String email, String senha, String endereco) {
+        limite.antesDoLogin(normalizar(email), endereco);
         Usuario u = usuarios.findByEmail(normalizar(email)).orElse(null);
         // Compara mesmo sem conta, para o tempo de resposta não revelar quem é cadastrado.
         String hash = u != null && u.getSenhaHash() != null ? u.getSenhaHash() : hashFalso;
         if (!senhas.matches(senha, hash) || u == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha não conferem.");
         }
+        limite.loginDeuCerto(normalizar(email), endereco);
         return abrir(u);
     }
 

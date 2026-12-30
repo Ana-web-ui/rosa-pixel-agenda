@@ -1,6 +1,7 @@
 package br.com.rosapixel.usuario;
 
 import br.com.rosapixel.usuario.ContaService.Sessao;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -25,7 +26,7 @@ public class ContaController {
             @NotBlank(message = "Faltou o e-mail.") @Email(message = "Esse e-mail parece incompleto.") @Size(max = 254, message = "Esse e-mail é longo demais.") String email,
             @NotNull(message = "Faltou a senha.") @Size(min = 8, max = 72, message = "A senha precisa ter de 8 a 72 caracteres.") String senha) {}
 
-    public record Login(@NotBlank(message = "Faltou o e-mail.") String email, @NotBlank(message = "Faltou a senha.") String senha) {}
+    public record Login(@NotBlank(message = "Faltou o e-mail.") @Size(max = 254, message = "Esse e-mail é longo demais.") String email, @NotBlank(message = "Faltou a senha.") String senha) {}
 
     public record LoginGoogle(@NotBlank(message = "Faltou a resposta do Google.") String credencial) {}
 
@@ -37,13 +38,13 @@ public class ContaController {
 
     @PostMapping("/auth/cadastro")
     @ResponseStatus(HttpStatus.CREATED)
-    Sessao cadastrar(@Valid @RequestBody Cadastro c) {
-        return contas.cadastrar(c.nome(), c.email(), c.senha());
+    Sessao cadastrar(@Valid @RequestBody Cadastro c, HttpServletRequest pedido) {
+        return contas.cadastrar(c.nome(), c.email(), c.senha(), pedido.getRemoteAddr());
     }
 
     @PostMapping("/auth/login")
-    Sessao entrar(@Valid @RequestBody Login l) {
-        return contas.entrar(l.email(), l.senha());
+    Sessao entrar(@Valid @RequestBody Login l, HttpServletRequest pedido) {
+        return contas.entrar(l.email(), l.senha(), pedido.getRemoteAddr());
     }
 
     @PostMapping("/auth/google")
