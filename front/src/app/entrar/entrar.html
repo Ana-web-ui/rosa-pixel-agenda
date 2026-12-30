@@ -1,0 +1,35 @@
+<main>
+  <section class="marca">
+    <img src="logo.svg" alt="" width="150" height="162" />
+    <h1>Rosa Pixel</h1>
+    <p>Uma coisa de cada vez, no seu ritmo.</p>
+  </section>
+
+  <section class="acesso">
+    <form (ngSubmit)="enviar()">
+      <h2>{{ novaConta() ? 'Criar conta' : 'Entrar' }}</h2>
+      <div #google [class.google]="comGoogle()"></div>
+      @if (comGoogle()) {
+        <p class="suave">ou com e-mail</p>
+      }
+      @if (novaConta()) {
+        <label class="campo">Como você quer ser chamada?<input name="nome" autocomplete="given-name" required maxlength="80" [(ngModel)]="nome" /></label>
+      }
+      <label class="campo">E-mail<input name="email" type="email" autocomplete="email" required [(ngModel)]="email" /></label>
+      <label class="campo">
+        Senha
+        <input name="senha" type="password" required [attr.minlength]="novaConta() ? 8 : null" [autocomplete]="novaConta() ? 'new-password' : 'current-password'" [(ngModel)]="senha" />
+      </label>
+      @if (novaConta()) {
+        <p class="suave">Pelo menos 8 caracteres.</p>
+      }
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+      <button class="principal" [disabled]="ocupado()">{{ novaConta() ? 'Criar conta' : 'Entrar' }}</button>
+      <button class="leve" type="button" (click)="novaConta.set(!novaConta()); erro.set('')">
+        {{ novaConta() ? 'Já tenho conta' : 'Ainda não tenho conta' }}
+      </button>
+    </form>
+  </section>
+</main>

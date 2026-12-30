@@ -1,0 +1,12 @@
+# Banco PostgreSQL só para desenvolvimento: docker compose up -d
+services:
+  banco:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: rosapixel
+      POSTGRES_USER: rosapixel
+      POSTGRES_PASSWORD: rosapixel
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["dados:/var/lib/postgresql/data"]
+volumes:
+  dados:

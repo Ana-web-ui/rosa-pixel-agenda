@@ -1,0 +1,191 @@
+<header>
+  <div class="largura">
+    <div class="topo">
+      <img src="logo.svg" alt="" width="156" height="168" />
+      <div>
+        <h1>Rosa Pixel</h1>
+        <p>Uma coisa de cada vez, no seu ritmo.</p>
+      </div>
+      <a routerLink="/perfil">Seu jeito</a>
+    </div>
+    <div class="jardim">
+      @for (t of dia().feitas.slice(0, 30); track t.id) {
+        <app-flor [nome]="t.titulo" [peso]="t.peso" />
+      } @empty {
+        <p>Cada coisa que você fizer planta uma flor aqui. Elas não murcham.</p>
+      }
+    </div>
+  </div>
+  <div class="chao"></div>
+</header>
+
+<main class="largura">
+  @if (erroGeral()) {
+    <div class="linha" role="alert">
+      <p class="erro">{{ erroGeral() }}</p>
+      <button type="button" (click)="carregar()">Tentar de novo</button>
+    </div>
+  }
+
+  @if (carregado()) {
+    <fieldset class="energia">
+      <legend>Como está sua energia?</legend>
+      <div class="opcoes">
+        @for (e of energias; track e) {
+          <label>
+            <input type="radio" name="energia" [checked]="energia() === $index + 1" (change)="mudarEnergia($index + 1)" />
+            <span>{{ e }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <div class="dupla">
+      @if (agora(); as t) {
+        <section class="cartao agora">
+          <h2>Só isto, agora</h2>
+          <p class="grande">{{ t.titulo }}</p>
+          @if (t.dia === dataDeHoje() && t.hora) {
+            <p>Às {{ t.hora }}.</p>
+          }
+          @if (t.passos.length) {
+            <ul>
+              @for (p of t.passos; track $index) {
+                <li>
+                  <button class="caixa" type="button" [class.marcada]="p.feito" [attr.aria-pressed]="p.feito" [attr.aria-label]="p.texto" (click)="marcarPasso(t, $index)"><i></i></button>
+                  <span class="nome" [class.apagado]="p.feito">{{ p.texto }}</span>
+                </li>
+              }
+            </ul>
+          } @else if (t.primeiroPasso) {
+            <p>Comece por: {{ t.primeiroPasso }}</p>
+          }
+          <div class="linha fim">
+            <button class="principal" type="button" (click)="concluir(t)">Fiz</button>
+            @if (comIa() && !t.passos.length) {
+              <button type="button" [disabled]="ocupado()" (click)="quebrar(t)">Quebrar em passos</button>
+            }
+            @if (dia().fila.length > 1) {
+              <button class="leve" type="button" (click)="pular(t)">Me mostra outra</button>
+            }
+            @if (t.dia === dataDeHoje()) {
+              <button class="leve" type="button" (click)="hojeNao(t)">Hoje não</button>
+            }
+          </div>
+        </section>
+      }
+
+      <section class="cartao">
+        <h2>O que está na sua cabeça?</h2>
+        <label for="texto" class="suave">
+          {{ comIa() ? 'Escreva do jeito que vier. A IA separa e organiza.' : 'Escreva uma coisa por linha, ou separe por vírgula.' }}
+        </label>
+        <textarea
+          id="texto"
+          maxlength="4000"
+          placeholder="dentista quinta às 15h, responder o e-mail da faculdade, comprar ração..."
+          [ngModel]="texto()"
+          (ngModelChange)="rascunhar($event)"
+        ></textarea>
+        <div class="linha">
+          @if (comIa()) {
+            <button class="principal" type="button" [disabled]="ocupado() || !texto().trim()" (click)="organizar()">Organiza pra mim</button>
+          }
+          <button type="button" [class.leve]="comIa()" [class.principal]="!comIa()" [disabled]="ocupado() || !texto().trim()" (click)="guardarSemIa()">
+            {{ comIa() ? 'Guardar sem IA' : 'Guardar' }}
+          </button>
+        </div>
+        <p class="suave" role="status">{{ recado() }}</p>
+      </section>
+    </div>
+
+    <ng-template #item let-t let-detalhe="detalhe">
+      <li>
+        <button class="caixa" type="button" [attr.aria-label]="'Fiz: ' + t.titulo" (click)="concluir(t)"><i></i></button>
+        <button class="nome" type="button" (click)="abrir(t)">
+          {{ t.titulo }}
+          @if (detalhe) {
+            <small>{{ detalhe }}</small>
+          }
+        </button>
+      </li>
+    </ng-template>
+
+    <div class="colunas">
+      <section>
+        <h2>Hoje</h2>
+        <ul>
+          @for (t of lista(); track t.id) {
+            <ng-container [ngTemplateOutlet]="item" [ngTemplateOutletContext]="{ $implicit: t, detalhe: t.hora || detalhe(t) }" />
+          } @empty {
+            <li class="suave vazio">Nada marcado. Tudo bem assim.</li>
+          }
+        </ul>
+        @if (dia().guardadas) {
+          <button class="leve" type="button" (click)="verTudo.set(!verTudo())">
+            {{ verTudo() ? 'Mostrar menos' : 'Guardei mais ' + dia().guardadas + ' para não pesar. Ver' }}
+          </button>
+        }
+      </section>
+      <section>
+        <h2>Próximos dias</h2>
+        <ul>
+          @for (t of dia().proximas; track t.id) {
+            <ng-container [ngTemplateOutlet]="item" [ngTemplateOutletContext]="{ $implicit: t, detalhe: data(t.dia!) + (t.hora ? ', ' + t.hora : '') }" />
+          } @empty {
+            <li class="suave vazio">O que tiver data aparece aqui.</li>
+          }
+        </ul>
+      </section>
+      <section>
+        <h2>Quando der</h2>
+        <ul>
+          @for (t of dia().quandoDer; track t.id) {
+            <ng-container [ngTemplateOutlet]="item" [ngTemplateOutletContext]="{ $implicit: t, detalhe: t.dia ? 'Era para ' + data(t.dia) : detalhe(t) }" />
+          } @empty {
+            <li class="suave vazio">Sem data e sem cobrança.</li>
+          }
+        </ul>
+      </section>
+    </div>
+
+    @if (dia().feitas.length) {
+      <details>
+        <summary>O que já floresceu</summary>
+        <ul>
+          @for (t of dia().feitas.slice(0, 50); track t.id) {
+            <li>
+              <span class="nome">{{ t.titulo }}<small>{{ data(t.feitaEm!) }}</small></span>
+              <button class="leve" type="button" (click)="reabrir(t)">Voltar para a lista</button>
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  }
+</main>
+
+<dialog #janela aria-labelledby="ajustar" (close)="editando.set(null)">
+  <form (ngSubmit)="salvar()">
+    <h2 id="ajustar">Ajustar</h2>
+    <label class="campo">O que é<input name="titulo" required maxlength="160" [(ngModel)]="form.titulo" /></label>
+    <label class="campo">Primeiro passo<input name="passo" maxlength="200" [(ngModel)]="form.primeiroPasso" /></label>
+    <div class="par">
+      <label class="campo">Dia<input name="dia" type="date" [(ngModel)]="form.dia" /></label>
+      <label class="campo">Hora<input name="hora" type="time" [(ngModel)]="form.hora" /></label>
+    </div>
+    <p class="suave">Dia e hora são opcionais. Sem dia, fica em “Quando der”.</p>
+    <div class="linha">
+      <button class="principal">Salvar</button>
+      <button type="button" (click)="fechar()">Fechar</button>
+      <button type="button" class="leve" (click)="apagar()">Apagar</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="aviso" role="status" [hidden]="!aviso()">
+  <span>{{ aviso() }}</span>
+  @if (podeDesfazer()) {
+    <button type="button" (click)="desfazer()">Desfazer</button>
+  }
+</div>

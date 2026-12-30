@@ -1,0 +1,78 @@
+<main class="largura">
+  <header>
+    <img src="logo.svg" alt="" width="72" height="78" />
+    <div>
+      <h1>{{ jaRespondeu() ? 'Seu jeito' : 'Oi, ' + (sessao.dados()?.nome ?? '') }}</h1>
+      <p>Me conta como você funciona, para o app se adaptar a você. Dá para pular o que quiser.</p>
+    </div>
+  </header>
+
+  @if (!carregando()) {
+    <section class="cartao">
+      <p class="suave" aria-live="polite">Pergunta {{ posicao() + 1 }} de {{ perguntas.length }}</p>
+      <div class="caminho" aria-hidden="true">
+        @for (p of perguntas; track p.id) {
+          <i [class.passou]="$index <= posicao()"></i>
+        }
+      </div>
+
+      @let q = atual();
+      <fieldset>
+        <legend>{{ q.texto }}</legend>
+        @if (q.ajuda) {
+          <p class="suave ajuda">{{ q.ajuda }}</p>
+        }
+        <div class="opcoes">
+          @for (o of q.opcoes; track o) {
+            <label>
+              <input [type]="q.unica ? 'radio' : 'checkbox'" [name]="q.id" [checked]="marcada(q, o)" (change)="escolher(q, o)" />
+              <span>{{ o }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+      @if (q.outro) {
+        <label class="campo">
+          {{ q.outro }}
+          <input maxlength="300" [ngModel]="outros()[q.id]" (ngModelChange)="escrever(q, $event)" />
+        </label>
+      }
+
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+      <div class="linha">
+        <button class="principal" type="button" [disabled]="ocupado()" (click)="seguir()">{{ ultima() ? 'Pronto' : 'Continuar' }}</button>
+        @if (posicao() > 0) {
+          <button class="leve" type="button" (click)="posicao.set(posicao() - 1)">Voltar</button>
+        }
+        @if (!ultima()) {
+          <button class="leve" type="button" [disabled]="ocupado()" (click)="salvar()">
+            {{ jaRespondeu() ? 'Salvar e fechar' : 'Pular o resto' }}
+          </button>
+        }
+      </div>
+    </section>
+    <p class="suave">Suas respostas são enviadas à IA junto com o que você pedir para ela organizar.</p>
+  }
+
+  @if (jaRespondeu()) {
+    <section class="conta">
+      <h2>Sua conta</h2>
+      <div class="linha">
+        <button type="button" (click)="voltarAoDia()">Voltar para o meu dia</button>
+        <button type="button" class="leve" (click)="sair()">Sair</button>
+        <button type="button" class="leve" (click)="confirmando.set(true)">Apagar minha conta</button>
+      </div>
+      @if (confirmando()) {
+        <div class="cartao" role="alert">
+          <p>Isso apaga sua conta, suas tarefas e suas flores. Não dá para desfazer.</p>
+          <div class="linha">
+            <button type="button" [disabled]="ocupado()" (click)="apagarConta()">Apagar tudo</button>
+            <button type="button" class="leve" (click)="confirmando.set(false)">Deixar como está</button>
+          </div>
+        </div>
+      }
+    </section>
+  }
+</main>
