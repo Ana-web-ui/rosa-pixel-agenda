@@ -23,6 +23,40 @@ export function diaEHora(antes: { hora: string | null }, form: { dia: string; ho
   return { dia, hora: dia ? form.hora || null : null };
 }
 
+export interface DiaDoMes {
+  data: string;
+  numero: number;
+  /** É do mês anterior ou do próximo */
+  fora: boolean;
+  nome: string;
+}
+
+/** Os dias que aparecem no calendário, em semanas inteiras de domingo a sábado. O mês vai de 0 a 11. */
+export function diasDoMes(ano: number, mes: number): DiaDoMes[] {
+  const vazios = new Date(ano, mes, 1).getDay();
+  const total = Math.ceil((vazios + new Date(ano, mes + 1, 0).getDate()) / 7) * 7;
+  return Array.from({ length: total }, (_, i) => {
+    const d = new Date(ano, mes, 1 - vazios + i);
+    return { data: dataLocal(d), numero: d.getDate(), fora: d.getMonth() !== mes, nome: d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) };
+  });
+}
+
+/** O que há num dia: de hoje em diante, o que está marcado; antes de hoje, o que floresceu. */
+export function itensDoDia(tarefas: Tarefa[], data: string, hoje = dataLocal()): Tarefa[] {
+  if (data < hoje) return tarefas.filter((t) => t.feitaEm && dataLocal(new Date(t.feitaEm)) === data);
+  return tarefas.filter((t) => !t.feitaEm && t.dia === data).sort((a, b) => (a.hora ?? '99').localeCompare(b.hora ?? '99'));
+}
+
+/** Quantas coisas marcar em cada dia do calendário, com a mesma regra de itensDoDia. */
+export function marcasDoCalendario(tarefas: Tarefa[], hoje = dataLocal()): Record<string, number> {
+  const marcas: Record<string, number> = {};
+  for (const t of tarefas) {
+    const data = t.feitaEm ? dataLocal(new Date(t.feitaEm)) : t.dia;
+    if (data && (t.feitaEm ? data < hoje : data >= hoje)) marcas[data] = (marcas[data] ?? 0) + 1;
+  }
+  return marcas;
+}
+
 const minutos = (hora: string) => +hora.slice(0, 2) * 60 + +hora.slice(3, 5);
 
 /** Separa as tarefas do jeito que a tela mostra. Nada aqui vira "atrasado". */

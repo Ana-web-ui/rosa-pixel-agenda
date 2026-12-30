@@ -1,9 +1,35 @@
 import { Tarefa } from '../core/modelos';
-import { diaEHora, montarDia } from './agenda';
+import { diaEHora, diasDoMes, itensDoDia, marcasDoCalendario, montarDia } from './agenda';
 
 const agora = new Date(2030, 0, 10, 14, 30);
 const tarefa = (titulo: string, extra: Partial<Tarefa> = {}): Tarefa => ({
   id: titulo, titulo, primeiroPasso: '', dia: '2030-01-10', hora: null, peso: 2, passos: [], feitaEm: null, criadaEm: titulo, ...extra,
+});
+
+describe('calendário', () => {
+  const hoje = '2030-01-10';
+
+  it('mostra semanas inteiras, de domingo a sábado', () => {
+    const dias = diasDoMes(2030, 1); // fevereiro de 2030 começa numa sexta
+    expect(dias.length).toBe(35);
+    expect(dias[0].data).toBe('2030-01-27');
+    expect(dias.filter((d) => !d.fora).length).toBe(28);
+  });
+
+  it('ordena o dia pela hora e deixa o que não tem hora no fim', () => {
+    const lista = [tarefa('livre'), tarefa('tarde', { hora: '15:00' }), tarefa('manhã', { hora: '09:00' })];
+    expect(itensDoDia(lista, hoje, hoje).map((t) => t.titulo)).toEqual(['manhã', 'tarde', 'livre']);
+  });
+
+  it('nos dias que passaram, mostra só o que floresceu', () => {
+    const lista = [
+      tarefa('feita', { dia: null, feitaEm: new Date(2030, 0, 8, 12).toISOString() }),
+      tarefa('não feita', { dia: '2030-01-08' }),
+      tarefa('futura', { dia: '2030-01-20' }),
+    ];
+    expect(itensDoDia(lista, '2030-01-08', hoje).map((t) => t.titulo)).toEqual(['feita']);
+    expect(marcasDoCalendario(lista, hoje)).toEqual({ '2030-01-08': 1, '2030-01-20': 1 });
+  });
 });
 
 describe('diaEHora', () => {

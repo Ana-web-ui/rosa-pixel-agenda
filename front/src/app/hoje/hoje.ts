@@ -1,12 +1,13 @@
 import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api, mensagemDeErro } from '../core/api';
 import { Respostas, Tarefa, TarefaDados, paraDados } from '../core/modelos';
 import { ENERGIA, RASCUNHO, SessaoAtual } from '../core/sessao';
 import { Flor } from '../shared/flor';
-import { dataLocal, diaEHora, montarDia } from './agenda';
+import { dataLocal, diaEHora, itensDoDia, marcasDoCalendario, montarDia } from './agenda';
+import { Calendario } from './calendario';
+import { entenderData, separarItens } from './datas';
 
 /** Quantas tarefas o back aceita de uma vez. */
 const POR_VEZ = 40;
@@ -15,7 +16,7 @@ const MUITO_LONGO = `O que ficou aqui passa de ${TITULO_MAXIMO} letras. Tente en
 
 @Component({
   selector: 'app-hoje',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, Flor],
+  imports: [FormsModule, RouterLink, Flor, Calendario],
   templateUrl: './hoje.html',
   styleUrl: './hoje.css',
 })
@@ -41,7 +42,15 @@ export class Hoje {
 
   protected readonly dia = computed(() => montarDia(this.tarefas(), this.energia(), this.respostas(), this.relogio()));
   protected readonly dataDeHoje = computed(() => dataLocal(this.relogio()));
-  protected readonly lista = computed(() => (this.verTudo() ? this.dia().hoje : this.dia().mostradas));
+  /** Vazio quer dizer hoje, para virar junto com o dia à meia-noite. */
+  private readonly escolhido = signal('');
+  protected readonly diaEscolhido = computed(() => this.escolhido() || this.dataDeHoje());
+  protected readonly marcas = computed(() => marcasDoCalendario(this.tarefas(), this.dataDeHoje()));
+  protected readonly cartoes = computed(() => {
+    const hoje = this.dataDeHoje();
+    if (this.diaEscolhido() !== hoje) return itensDoDia(this.tarefas(), this.diaEscolhido(), hoje);
+    return this.verTudo() ? this.dia().hoje : this.dia().mostradas;
+  });
   protected readonly agora = computed(() => {
     const fila = this.dia().fila;
     return fila.find((t) => !this.puladas().includes(t.id)) ?? fila[0] ?? null;
@@ -56,6 +65,8 @@ export class Hoje {
   private tempoDoAviso?: ReturnType<typeof setTimeout>;
 
   protected readonly editando = signal<Tarefa | null>(null);
+  /** A janela está aberta para marcar uma coisa nova */
+  protected readonly criando = signal(false);
   protected readonly salvando = signal(false);
   protected readonly erroAoSalvar = signal('');
   /** A última ação de cada tarefa, para uma esperar a outra. */
@@ -117,7 +128,7 @@ export class Hoje {
   protected async guardarSemIa() {
     if (this.ocupado()) return;
     const texto = this.texto();
-    const itens = texto.split(/\n|;|,(?!\d)/).map((t) => t.trim()).filter(Boolean);
+    const itens = separarItens(texto);
     const titulos = itens.filter((t) => t.length <= TITULO_MAXIMO);
     const longos = itens.filter((t) => t.length > TITULO_MAXIMO);
     if (!titulos.length) {
@@ -126,7 +137,7 @@ export class Hoje {
     }
     this.ocupado.set(true);
     try {
-      await this.guardar(titulos.map((titulo) => ({ titulo, primeiroPasso: '', dia: null, hora: null, peso: 2, feita: false, passos: [] })), texto, longos);
+      await this.guardar(titulos.map((t) => ({ ...entenderData(t), primeiroPasso: '', peso: 2, feita: false, passos: [] })), texto, longos);
     } catch (e) {
       this.recado.set(mensagemDeErro(e));
     }
@@ -153,7 +164,7 @@ export class Hoje {
     const antes = this.texto();
     const soAcrescentou = antes.startsWith(enviado);
     if (!soAcrescentou) recado ||= 'Você mexeu no texto enquanto eu guardava, então deixei ele aqui.';
-    const faltaram = novas.slice(criadas.length).map((t) => [t.titulo, t.dia, t.hora].filter(Boolean).join(' '));
+    const faltaram = novas.slice(criadas.length).map((t) => [t.titulo, t.dia?.split('-').reverse().join('/'), t.hora].filter(Boolean).join(' '));
     const depois = soAcrescentou ? juntar(...faltaram, ...longos, antes.slice(enviado.length).replace(/^[\s,;]+/, '')) : antes;
     this.rascunhar(depois);
     this.recado.set(recado);
@@ -162,7 +173,9 @@ export class Hoje {
       const atual = this.texto();
       this.rascunhar(juntar(antes, atual.startsWith(depois) ? atual.slice(depois.length).trim() : atual));
     };
-    this.avisar(criadas.length === 1 ? 'Guardei. Pode tirar da cabeça.' : `Guardei ${criadas.length} coisas. Pode tirar da cabeça.`, () =>
+    const [{ dia, hora }] = criadas;
+    const quando = dia ? ` para ${this.data(dia)}${hora ? ', ' + hora : ''}` : '';
+    this.avisar(criadas.length === 1 ? `Guardei${quando}. Pode tirar da cabeça.` : `Guardei ${criadas.length} coisas. Pode tirar da cabeça.`, () =>
       this.desfazerCriadas(criadas.map((c) => c.id), devolverTexto),
     );
   }
@@ -242,9 +255,25 @@ export class Hoje {
 
   // ---- ajustar ----
 
+  protected escolherDia(data: string) {
+    this.escolhido.set(data === this.dataDeHoje() ? '' : data);
+  }
+
+  protected novaNoDia() {
+    this.criando.set(true);
+    this.form = { titulo: '', primeiroPasso: '', dia: this.diaEscolhido(), hora: '' };
+    this.erroAoSalvar.set('');
+    this.janela().nativeElement.showModal();
+  }
+
   protected abrir(t: Tarefa) {
     this.editando.set(t);
     this.form = { titulo: t.titulo, primeiroPasso: t.primeiroPasso, dia: t.dia ?? '', hora: t.hora ?? '' };
+    // Se a data ficou escrita no título, já deixa preenchida. "Amanhã" conta de quando a pessoa escreveu.
+    if (!t.dia) {
+      const e = entenderData(t.titulo, new Date(t.criadaEm));
+      if (e.dia && e.dia >= this.dataDeHoje()) this.form = { ...this.form, titulo: e.titulo, dia: e.dia, hora: e.hora ?? '' };
+    }
     this.erroAoSalvar.set('');
     this.janela().nativeElement.showModal();
   }
@@ -254,6 +283,7 @@ export class Hoje {
   protected async salvar() {
     const t = this.editando();
     const f = this.form;
+    if (this.criando()) return this.criar();
     if (!t || !f.titulo.trim() || this.salvando()) return;
     const mudanca = { titulo: f.titulo.trim(), primeiroPasso: f.primeiroPasso.trim(), ...diaEHora(t, f) };
     this.salvando.set(true);
@@ -264,6 +294,24 @@ export class Hoje {
     } catch (e) {
       // A janela continua aberta, com o que a pessoa escreveu.
       if (this.editando() === t) this.erroAoSalvar.set(mensagemDeErro(e));
+      else this.avisar(mensagemDeErro(e));
+    }
+    this.salvando.set(false);
+  }
+
+  private async criar() {
+    const f = this.form;
+    if (!f.titulo.trim() || this.salvando()) return;
+    const nova = { titulo: f.titulo.trim(), primeiroPasso: f.primeiroPasso.trim(), ...diaEHora({ hora: null }, f), peso: 2, feita: false, passos: [] };
+    this.salvando.set(true);
+    this.erroAoSalvar.set('');
+    try {
+      const criadas = await this.api.criar([nova]);
+      this.tarefas.update((todas) => [...todas, ...criadas]);
+      if (this.criando()) this.fechar();
+      this.avisar('Marcado.', () => this.desfazerCriadas(criadas.map((c) => c.id), () => {}));
+    } catch (e) {
+      if (this.criando()) this.erroAoSalvar.set(mensagemDeErro(e));
       else this.avisar(mensagemDeErro(e));
     }
     this.salvando.set(false);

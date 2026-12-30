@@ -99,55 +99,69 @@
       </section>
     </div>
 
-    <ng-template #item let-t let-detalhe="detalhe">
-      <li>
-        <button class="caixa" type="button" [attr.aria-label]="'Fiz: ' + t.titulo" (click)="concluir(t)"><i></i></button>
-        <button class="nome" type="button" (click)="abrir(t)">
-          {{ t.titulo }}
-          @if (detalhe) {
-            <small>{{ detalhe }}</small>
-          }
-        </button>
-      </li>
-    </ng-template>
+    <div class="agenda">
+      <app-calendario [hoje]="dataDeHoje()" [escolhido]="diaEscolhido()" [marcas]="marcas()" (escolher)="escolherDia($event)" />
 
-    <div class="colunas">
       <section>
-        <h2>Hoje</h2>
-        <ul>
-          @for (t of lista(); track t.id) {
-            <ng-container [ngTemplateOutlet]="item" [ngTemplateOutletContext]="{ $implicit: t, detalhe: t.hora || detalhe(t) }" />
+        <div class="linha">
+          <h2>{{ diaEscolhido() === dataDeHoje() ? 'Hoje' : data(diaEscolhido()) }}</h2>
+          @if (diaEscolhido() !== dataDeHoje()) {
+            <button class="leve" type="button" (click)="escolherDia(dataDeHoje())">Voltar para hoje</button>
+          }
+        </div>
+        <ul class="cartoes">
+          @for (t of cartoes(); track t.id) {
+            <li>
+              @if (t.feitaEm) {
+                <app-flor [nome]="'Floresceu'" [peso]="t.peso" />
+                <span class="nome">{{ t.titulo }}</span>
+              } @else {
+                <button class="caixa" type="button" [attr.aria-label]="'Fiz: ' + t.titulo" (click)="concluir(t)"><i></i></button>
+                <button class="nome" type="button" (click)="abrir(t)">
+                  {{ t.hora ? t.hora + ' - ' : '' }}{{ t.titulo }}
+                  @if (detalhe(t)) {
+                    <small>{{ detalhe(t) }}</small>
+                  }
+                </button>
+                <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+              }
+            </li>
           } @empty {
-            <li class="suave vazio">Nada marcado. Tudo bem assim.</li>
+            <li class="suave vazio">{{ diaEscolhido() < dataDeHoje() ? 'Nenhuma flor neste dia. Tudo bem.' : 'Nada marcado. Tudo bem assim.' }}</li>
           }
         </ul>
-        @if (dia().guardadas) {
-          <button class="leve" type="button" (click)="verTudo.set(!verTudo())">
-            {{ verTudo() ? 'Mostrar menos' : 'Guardei mais ' + dia().guardadas + ' para não pesar. Ver' }}
-          </button>
-        }
-      </section>
-      <section>
-        <h2>Próximos dias</h2>
-        <ul>
-          @for (t of dia().proximas; track t.id) {
-            <ng-container [ngTemplateOutlet]="item" [ngTemplateOutletContext]="{ $implicit: t, detalhe: data(t.dia!) + (t.hora ? ', ' + t.hora : '') }" />
-          } @empty {
-            <li class="suave vazio">O que tiver data aparece aqui.</li>
+        <div class="linha">
+          @if (diaEscolhido() >= dataDeHoje()) {
+            <button type="button" (click)="novaNoDia()">Marcar neste dia</button>
           }
-        </ul>
-      </section>
-      <section>
-        <h2>Quando der</h2>
-        <ul>
-          @for (t of dia().quandoDer; track t.id) {
-            <ng-container [ngTemplateOutlet]="item" [ngTemplateOutletContext]="{ $implicit: t, detalhe: t.dia ? 'Era para ' + data(t.dia) : detalhe(t) }" />
-          } @empty {
-            <li class="suave vazio">Sem data e sem cobrança.</li>
+          @if (diaEscolhido() === dataDeHoje() && dia().guardadas) {
+            <button class="leve" type="button" (click)="verTudo.set(!verTudo())">
+              {{ verTudo() ? 'Mostrar menos' : 'Guardei mais ' + dia().guardadas + ' para não pesar. Ver' }}
+            </button>
           }
-        </ul>
+        </div>
       </section>
     </div>
+
+    <section>
+      <h2>Quando der</h2>
+      <ul class="cartoes livres">
+        @for (t of dia().quandoDer; track t.id) {
+          <li>
+            <button class="caixa" type="button" [attr.aria-label]="'Fiz: ' + t.titulo" (click)="concluir(t)"><i></i></button>
+            <button class="nome" type="button" (click)="abrir(t)">
+              {{ t.titulo }}
+              @if (t.dia ? 'Era para ' + data(t.dia) : detalhe(t); as d) {
+                <small>{{ d }}</small>
+              }
+            </button>
+            <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+          </li>
+        } @empty {
+          <li class="suave vazio">Sem data e sem cobrança.</li>
+        }
+      </ul>
+    </section>
 
     @if (dia().feitas.length) {
       <details>
@@ -165,9 +179,9 @@
   }
 </main>
 
-<dialog #janela aria-labelledby="ajustar" (close)="editando.set(null)">
+<dialog #janela aria-labelledby="ajustar" (close)="editando.set(null); criando.set(false)">
   <form (ngSubmit)="salvar()">
-    <h2 id="ajustar">Ajustar</h2>
+    <h2 id="ajustar">{{ criando() ? 'Marcar' : 'Ajustar' }}</h2>
     <label class="campo">O que é<input name="titulo" required maxlength="160" [(ngModel)]="form.titulo" /></label>
     <label class="campo">Primeiro passo<input name="passo" maxlength="200" [(ngModel)]="form.primeiroPasso" /></label>
     <div class="par">
@@ -181,7 +195,9 @@
     <div class="linha">
       <button class="principal" [disabled]="salvando()">Salvar</button>
       <button type="button" (click)="fechar()">Fechar</button>
-      <button type="button" class="leve" [disabled]="salvando()" (click)="apagar()">Apagar</button>
+      @if (!criando()) {
+        <button type="button" class="leve" [disabled]="salvando()" (click)="apagar()">Apagar</button>
+      }
     </div>
   </form>
 </dialog>

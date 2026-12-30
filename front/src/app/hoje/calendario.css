@@ -1,0 +1,17 @@
+:host { display: block; background: var(--cartao); border: 2px solid var(--linha); border-radius: 14px; padding: 16px 14px; }
+.mes { display: flex; align-items: center; padding-left: 8px; margin-bottom: 8px; }
+h2 { flex: 1; }
+h2 small { font: 400 18px Figtree, system-ui, sans-serif; color: var(--suave); }
+button { padding: 0; border: 0; }
+.mes button { width: 44px; display: grid; place-items: center; }
+svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: square; }
+.dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; }
+.dias b { text-align: center; font-size: 13px; color: var(--suave); padding-block: 6px; }
+.dias button { position: relative; justify-self: center; width: min(44px, 100%); color: var(--texto); border-radius: 50%; }
+.dias button:hover { background: var(--topo); }
+.dias .fora { color: var(--suave); font-weight: 400; opacity: .75; }
+.dias .hoje { box-shadow: inset 0 0 0 2px var(--marca); }
+.dias .escolhido { background: var(--forte); color: #fff; opacity: 1; }
+span { position: absolute; inset: auto 0 5px; display: flex; justify-content: center; gap: 3px; }
+i { width: 5px; height: 5px; background: var(--marca); border-radius: 1px; }
+.escolhido i { background: #fff; }

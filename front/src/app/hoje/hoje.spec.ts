@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { Api } from '../core/api';
 import { Tarefa, TarefaDados } from '../core/modelos';
 import { SessaoAtual } from '../core/sessao';
+import { dataLocal } from './agenda';
 import { Hoje } from './hoje';
 
 const token = (id: string) => `x.${btoa(JSON.stringify({ sub: id }))}.x`;
@@ -46,7 +47,7 @@ describe('Hoje', () => {
   beforeEach(() => {
     localStorage.clear();
     HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')); };
     api = new ApiFalsa();
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: Api, useValue: api }] });
     TestBed.inject(SessaoAtual).abrir({ token: token('ana'), nome: 'Ana' });
@@ -172,6 +173,82 @@ describe('Hoje', () => {
     await tela.salvar();
     expect(janela.open).toBe(false);
     expect(api.banco.get('x')!.titulo).toBe('Lavar a roupa');
+  });
+
+  it('sem IA, guarda no dia e na hora que a pessoa escreveu', async () => {
+    const tela = await abrirTela();
+    const ano = new Date().getFullYear() + 1;
+    tela.rascunhar(`dentista dia 7 de janeiro de ${ano}, às 15h, comprar ração`);
+    await tela.guardarSemIa();
+    expect([...api.banco.values()]).toMatchObject([
+      { titulo: 'dentista', dia: `${ano}-01-07`, hora: '15:00' },
+      { titulo: 'comprar ração', dia: null, hora: null },
+    ]);
+    expect(tela.marcas()).toEqual({ [`${ano}-01-07`]: 1 });
+  });
+
+  it('ao ajustar uma tarefa antiga, a data escrita no título já vem preenchida', async () => {
+    const ano = new Date().getFullYear() + 1;
+    const t = { ...api.gravar('x', dados(`dentista 7 de janeiro de ${ano} às 15h`)), criadaEm: new Date().toISOString() };
+    const tela = await abrirTela();
+    tela.abrir(t);
+    expect(tela.form).toMatchObject({ titulo: 'dentista', dia: `${ano}-01-07`, hora: '15:00' });
+  });
+
+  describe('calendário', () => {
+    const daqui = (dias: number) => {
+      const d = new Date();
+      return dataLocal(new Date(d.getFullYear(), d.getMonth(), d.getDate() + dias));
+    };
+
+    it('mostra as tarefas do dia escolhido e volta para hoje', async () => {
+      api.gravar('a', dados('hoje', { dia: daqui(0) }));
+      api.gravar('b', dados('depois', { dia: daqui(3) }));
+      const tela = await abrirTela();
+      const titulos = () => tela.cartoes().map((t: Tarefa) => t.titulo);
+      expect(titulos()).toEqual(['hoje']);
+      tela.escolherDia(daqui(3));
+      expect(titulos()).toEqual(['depois']);
+      tela.escolherDia(daqui(0));
+      expect(titulos()).toEqual(['hoje']);
+    });
+
+    it('marca uma coisa nova no dia escolhido, e dá para desfazer', async () => {
+      const tela = await abrirTela();
+      tela.escolherDia(daqui(3));
+      tela.novaNoDia();
+      tela.form.titulo = 'Dentista';
+      tela.form.hora = '15:00';
+      await tela.salvar();
+      expect(tela.janela().nativeElement.open).toBe(false);
+      expect(tela.cartoes()).toMatchObject([{ titulo: 'Dentista', dia: daqui(3), hora: '15:00' }]);
+      expect(tela.marcas()).toEqual({ [daqui(3)]: 1 });
+      await tela.desfazer();
+      expect(api.banco.size).toBe(0);
+      expect(tela.marcas()).toEqual({});
+    });
+
+    it('se marcar falha, a janela continua aberta com o que foi escrito', async () => {
+      const tela = await abrirTela();
+      api.criar = async () => { throw falha; };
+      tela.novaNoDia();
+      tela.form.titulo = 'Dentista';
+      await tela.salvar();
+      expect(tela.janela().nativeElement.open).toBe(true);
+      expect(tela.form.titulo).toBe('Dentista');
+      expect(tela.erroAoSalvar()).not.toBe('');
+    });
+
+    it('se a janela foi fechada durante a espera, o erro aparece no aviso', async () => {
+      const tela = await abrirTela();
+      api.criar = async () => { await espera(); throw falha; };
+      tela.novaNoDia();
+      tela.form.titulo = 'Dentista';
+      const pedido = tela.salvar();
+      tela.fechar();
+      await pedido;
+      expect(tela.aviso()).not.toBe('');
+    });
   });
 
   it('o rascunho é só de quem escreveu', async () => {

@@ -13,11 +13,16 @@ main { padding-block: 28px 100px; display: grid; gap: 28px; }
 .grande { font-size: clamp(26px, 4vw, 34px); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .fim { margin-top: auto; }
 textarea { min-height: 132px; resize: vertical; flex: 1; }
-.colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 28px; }
-.colunas h2 { margin-bottom: 8px; }
+.agenda { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
+.agenda .linha { min-height: 44px; }
+.cartoes { display: grid; gap: 10px; margin-block: 10px; }
+.livres { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
 ul { list-style: none; margin: 0; padding: 0; }
 li { display: flex; align-items: flex-start; gap: 4px; border-top: 1px solid var(--linha); padding: 4px 0; }
-li.vazio { padding: 10px 0; }
+.cartoes li { align-items: center; background: var(--cartao); border: 2px solid var(--linha); border-radius: 14px; padding: 6px 12px 6px 6px; }
+.cartoes li.vazio { background: none; border-style: dashed; padding: 16px; }
+.cartoes app-flor { width: 24px; margin: 4px 10px; }
+.seta { width: 20px; flex: none; fill: none; stroke: var(--marca); stroke-width: 2.5; stroke-linecap: square; }
 .caixa { flex: none; width: 44px; padding: 0; border: 0; display: grid; place-items: center; }
 .caixa i { width: 22px; height: 22px; border: 3px solid var(--marca); border-radius: 2px; }
 .caixa:hover i, .caixa.marcada i { background: var(--marca); }
