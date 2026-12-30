@@ -175,10 +175,13 @@
       <label class="campo">Hora<input name="hora" type="time" [(ngModel)]="form.hora" /></label>
     </div>
     <p class="suave">Dia e hora são opcionais. Sem dia, fica em “Quando der”.</p>
+    @if (erroAoSalvar()) {
+      <p class="erro" role="alert">{{ erroAoSalvar() }}</p>
+    }
     <div class="linha">
-      <button class="principal">Salvar</button>
+      <button class="principal" [disabled]="salvando()">Salvar</button>
       <button type="button" (click)="fechar()">Fechar</button>
-      <button type="button" class="leve" (click)="apagar()">Apagar</button>
+      <button type="button" class="leve" [disabled]="salvando()" (click)="apagar()">Apagar</button>
     </div>
   </form>
 </dialog>

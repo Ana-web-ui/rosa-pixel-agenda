@@ -1,9 +1,25 @@
 import { Tarefa } from '../core/modelos';
-import { montarDia } from './agenda';
+import { diaEHora, montarDia } from './agenda';
 
 const agora = new Date(2030, 0, 10, 14, 30);
 const tarefa = (titulo: string, extra: Partial<Tarefa> = {}): Tarefa => ({
   id: titulo, titulo, primeiroPasso: '', dia: '2030-01-10', hora: null, peso: 2, passos: [], feitaEm: null, criadaEm: titulo, ...extra,
+});
+
+describe('diaEHora', () => {
+  const hoje = '2030-01-10';
+
+  it('manda para "quando der" quando a pessoa tira só o dia', () => {
+    expect(diaEHora({ hora: '15:00' }, { dia: '', hora: '15:00' }, hoje)).toEqual({ dia: null, hora: null });
+  });
+
+  it('entende hora nova sem dia como hoje', () => {
+    expect(diaEHora({ hora: null }, { dia: '', hora: '15:00' }, hoje)).toEqual({ dia: hoje, hora: '15:00' });
+  });
+
+  it('mantém o dia escolhido', () => {
+    expect(diaEHora({ hora: '15:00' }, { dia: '2030-01-12', hora: '' }, hoje)).toEqual({ dia: '2030-01-12', hora: null });
+  });
 });
 
 describe('montarDia', () => {

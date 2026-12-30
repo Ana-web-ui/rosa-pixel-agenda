@@ -11,11 +11,11 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.slf4j.Logger;
@@ -52,24 +52,30 @@ public class IaService {
     private final String chave;
     private final String modelo;
     private final int limiteDiario;
+    private final int limiteGeral;
     private final RestClient cliente;
-    private final Map<UUID, Uso> usos = new ConcurrentHashMap<>();
 
-    private record Uso(LocalDate dia, int pedidos) {}
+    private final Map<UUID, Integer> usos = new HashMap<>();
+    private int usosDeTodos;
+    private LocalDate diaDosUsos = LocalDate.MIN;
 
     public IaService(PerfilRepository perfis, JsonMapper json,
             @Value("${rosapixel.ia.chave}") String chave,
             @Value("${rosapixel.ia.modelo}") String modelo,
-            @Value("${rosapixel.ia.limite-diario}") int limiteDiario) {
+            @Value("${rosapixel.ia.limite-diario}") int limiteDiario,
+            @Value("${rosapixel.ia.limite-geral}") int limiteGeral,
+            @Value("${rosapixel.ia.url}") String url) {
         this.perfis = perfis;
         this.json = json;
         this.chave = chave;
         this.modelo = modelo;
         this.limiteDiario = limiteDiario;
+        this.limiteGeral = limiteGeral;
         SimpleClientHttpRequestFactory http = new SimpleClientHttpRequestFactory();
         http.setConnectTimeout(Duration.ofSeconds(5));
-        http.setReadTimeout(Duration.ofSeconds(45));
-        this.cliente = RestClient.builder().baseUrl("https://api.anthropic.com").requestFactory(http).build();
+        // Um texto longo vira uma resposta longa, e ela só chega quando fica inteira.
+        http.setReadTimeout(Duration.ofSeconds(120));
+        this.cliente = RestClient.builder().baseUrl(url).requestFactory(http).build();
     }
 
     public boolean ligada() {
@@ -92,7 +98,7 @@ public class IaService {
         List<TarefaDados> tarefas = new ArrayList<>();
         for (JsonNode n : lista) {
             String titulo = cortar(n.path("titulo").asString(""), 160);
-            if (titulo.isBlank() || tarefas.size() == 40) {
+            if (titulo.isBlank()) {
                 continue;
             }
             LocalTime hora = hora(n.path("hora").asString(""));
@@ -130,7 +136,8 @@ public class IaService {
         String perfil = perfis.findById(usuario).map(Perfil::getRespostas).orElse("{}");
         Map<String, Object> corpo = Map.of(
                 "model", modelo,
-                "max_tokens", 4000,
+                // Inclui o raciocínio do modelo, que vem ligado por padrão, além da resposta.
+                "max_tokens", 16000,
                 "system", JEITO,
                 "messages", List.of(Map.of("role", "user", "content", "<perfil>" + perfil + "</perfil>\n" + pedido)));
         try {
@@ -141,6 +148,10 @@ public class IaService {
                     .body(corpo)
                     .retrieve()
                     .body(JsonNode.class);
+            if (resposta != null && "max_tokens".equals(resposta.path("stop_reason").asString(""))) {
+                log.warn("A resposta da IA passou do tamanho máximo.");
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Ficou coisa demais para uma vez só. Tente em duas partes.");
+            }
             StringBuilder texto = new StringBuilder();
             if (resposta != null) {
                 for (JsonNode bloco : resposta.path("content")) {
@@ -163,13 +174,24 @@ public class IaService {
     }
 
     // Fica na memória: zera quando o back reinicia. Com mais de um servidor, leve isto para o banco.
-    private void contar(UUID usuario) {
+    private synchronized void contar(UUID usuario) {
         LocalDate hoje = LocalDate.now();
-        Uso uso = usos.merge(usuario, new Uso(hoje, 1),
-                (antes, novo) -> antes.dia().equals(hoje) ? new Uso(hoje, antes.pedidos() + 1) : novo);
-        if (uso.pedidos() > limiteDiario) {
+        if (!hoje.equals(diaDosUsos)) {
+            usos.clear();
+            usosDeTodos = 0;
+            diaDosUsos = hoje;
+        }
+        int pedidos = usos.getOrDefault(usuario, 0);
+        // O limite geral segura o gasto mesmo se alguém criar muitas contas.
+        boolean cheioParaTodos = usosDeTodos >= limiteGeral;
+        if (cheioParaTodos) {
+            log.warn("Limite geral de IA do dia atingido: {} pedidos.", limiteGeral);
+        }
+        if (cheioParaTodos || pedidos >= limiteDiario) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "A IA já ajudou bastante hoje. Amanhã tem mais; por enquanto dá para guardar sem ela.");
         }
+        usos.put(usuario, pedidos + 1);
+        usosDeTodos++;
     }
 
     private static String cortar(String s, int max) {

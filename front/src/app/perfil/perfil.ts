@@ -26,6 +26,8 @@ export class Perfil {
   protected readonly outros = signal<Record<string, string>>({});
   protected readonly jaRespondeu = signal(false);
   protected readonly carregando = signal(true);
+  /** Só dá para salvar depois de carregar: salvar troca todas as respostas de uma vez. */
+  protected readonly carregado = signal(false);
   protected readonly ocupado = signal(false);
   protected readonly erro = signal('');
   protected readonly confirmando = signal(false);
@@ -34,7 +36,9 @@ export class Perfil {
     this.carregar();
   }
 
-  private async carregar() {
+  protected async carregar() {
+    this.carregando.set(true);
+    this.erro.set('');
     try {
       const p = await this.api.perfil();
       this.jaRespondeu.set(p.respondido);
@@ -47,6 +51,7 @@ export class Perfil {
       }
       this.escolhas.set(escolhas);
       this.outros.set(outros);
+      this.carregado.set(true);
     } catch (e) {
       this.erro.set(mensagemDeErro(e));
     }
@@ -73,6 +78,7 @@ export class Perfil {
   }
 
   protected async salvar() {
+    if (!this.carregado()) return;
     const respostas: Respostas = {};
     for (const q of PERGUNTAS) {
       const outro = this.outros()[q.id]?.trim();

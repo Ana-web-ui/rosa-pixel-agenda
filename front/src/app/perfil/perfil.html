@@ -7,7 +7,17 @@
     </div>
   </header>
 
-  @if (!carregando()) {
+  @if (!carregando() && !carregado()) {
+    <section class="cartao">
+      <p class="erro" role="alert">{{ erro() }}</p>
+      <div class="linha">
+        <button class="principal" type="button" (click)="carregar()">Tentar de novo</button>
+        <button class="leve" type="button" (click)="sair()">Sair</button>
+      </div>
+    </section>
+  }
+
+  @if (carregado()) {
     <section class="cartao">
       <p class="suave" aria-live="polite">Pergunta {{ posicao() + 1 }} de {{ perguntas.length }}</p>
       <div class="caminho" aria-hidden="true">

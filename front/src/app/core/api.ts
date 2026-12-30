@@ -24,7 +24,14 @@ export class Api {
     (await firstValueFrom(this.http.post<Tarefa[]>('/api/tarefas', { tarefas }))).map(arrumar);
   atualizar = async (id: string, dados: TarefaDados) =>
     arrumar(await firstValueFrom(this.http.put<Tarefa>('/api/tarefas/' + id, dados)));
-  apagar = (id: string) => firstValueFrom(this.http.delete<void>('/api/tarefas/' + id));
+  apagar = async (id: string) => {
+    try {
+      await firstValueFrom(this.http.delete<void>('/api/tarefas/' + id));
+    } catch (e) {
+      // 404: já não existia, que é o que a gente queria.
+      if (!(e instanceof HttpErrorResponse && e.status === 404)) throw e;
+    }
+  };
 
   organizar = (texto: string, agora: string) =>
     firstValueFrom(this.http.post<TarefaDados[]>('/api/ia/organizar', { texto, agora }));

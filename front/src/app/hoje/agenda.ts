@@ -16,6 +16,13 @@ export interface Dia {
 export const dataLocal = (d = new Date()) =>
   [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 
+/** Dia e hora depois de ajustar. Hora nova sem dia vale para hoje; quem tira o dia manda para "quando der". */
+export function diaEHora(antes: { hora: string | null }, form: { dia: string; hora: string }, hoje = dataLocal()) {
+  const horaNova = !!form.hora && form.hora !== antes.hora;
+  const dia = form.dia || (horaNova ? hoje : null);
+  return { dia, hora: dia ? form.hora || null : null };
+}
+
 const minutos = (hora: string) => +hora.slice(0, 2) * 60 + +hora.slice(3, 5);
 
 /** Separa as tarefas do jeito que a tela mostra. Nada aqui vira "atrasado". */

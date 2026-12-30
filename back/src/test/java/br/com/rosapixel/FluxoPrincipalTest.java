@@ -1,5 +1,6 @@
 package br.com.rosapixel;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -59,6 +60,28 @@ class FluxoPrincipalTest {
         mvc.perform(get("/api/perfil").header("Authorization", ana))
                 .andExpect(jsonPath("$.respondido").value(true))
                 .andExpect(jsonPath("$.respostas.nao_gosta[0]").value("Listas longas"));
+    }
+
+    @Test
+    void contaApagadaPerdeOAcessoNaHora() throws Exception {
+        String ana = cadastrar("apagada@exemplo.com");
+        mvc.perform(delete("/api/conta").header("Authorization", ana)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/perfil").header("Authorization", ana)).andExpect(status().isUnauthorized());
+        mvc.perform(corpo(post("/api/ia/quebrar"), ana, "{\"titulo\":\"Lavar a roupa\"}")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aceitaOProprioSiteAtrasDeUmProxy() throws Exception {
+        String login = "{\"email\":\"ninguem@exemplo.com\",\"senha\":\"senha-de-teste\"}";
+        // 401 é a senha errada: o pedido passou pelo CORS.
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login)
+                        .header("Origin", "https://app.exemplo.com")
+                        .header("X-Forwarded-Proto", "https").header("X-Forwarded-Host", "app.exemplo.com"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login)
+                        .header("Origin", "https://outro.exemplo.com")
+                        .header("X-Forwarded-Proto", "https").header("X-Forwarded-Host", "app.exemplo.com"))
+                .andExpect(status().isForbidden());
     }
 
     private String cadastrar(String email) throws Exception {

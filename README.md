@@ -46,6 +46,7 @@ Sem isso o app funciona: dá para guardar tarefas sem IA e entrar com e-mail e s
 | `ANTHROPIC_API_KEY` | Liga a IA. A chave é criada em platform.claude.com e o uso é pago à parte. |
 | `IA_MODELO` | Modelo da IA. Padrão: `claude-haiku-5-5` |
 | `IA_LIMITE_DIARIO` | Pedidos de IA por pessoa por dia. Padrão: 30 |
+| `IA_LIMITE_GERAL` | Pedidos de IA por dia somando todas as pessoas, para segurar o gasto. Padrão: 500 |
 | `GOOGLE_CLIENT_ID` | Mostra o botão do Google |
 | `JWT_SEGREDO` | Assina o login. Use 32 caracteres ou mais. Sem ele, todo mundo precisa entrar de novo quando o back reinicia. |
 | `BANCO_URL`, `BANCO_USUARIO`, `BANCO_SENHA` | PostgreSQL de produção |
@@ -65,6 +66,8 @@ Para o Google: no Google Cloud Console, crie um *OAuth client ID* do tipo *Web a
 ## Instalar no celular
 
 A instalação só funciona no site publicado, com HTTPS. `npm run build` gera o front em `front/dist/rosa-pixel/browser`. O mais simples é publicar front e back no mesmo domínio, com `/api` apontando para o back e os outros endereços caindo em `index.html`.
+
+O proxy precisa enviar ao back os cabeçalhos `X-Forwarded-Proto` e `X-Forwarded-Host`, trocando os que vierem de fora. Sem eles, entrar e salvar dão erro 403; nesse caso, coloque o endereço do site em `ORIGENS` (por exemplo, `https://app.exemplo.com`). Um texto longo pode levar até 2 minutos na IA, então deixe o tempo limite do proxy acima disso.
 
 - Android: abrir o link no Chrome e tocar em *Instalar app*
 - iPhone: abrir no Safari, *Compartilhar*, *Adicionar à Tela de Início*

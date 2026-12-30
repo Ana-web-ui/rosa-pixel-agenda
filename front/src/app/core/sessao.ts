@@ -5,6 +5,8 @@ import { catchError, throwError } from 'rxjs';
 import { Sessao } from './modelos';
 
 const CHAVE = 'rosa-pixel-sessao';
+export const RASCUNHO = 'rascunho';
+export const ENERGIA = 'energia';
 
 /** Guarda quem está dentro do app. */
 @Injectable({ providedIn: 'root' })
@@ -16,9 +18,19 @@ export class SessaoAtual {
     this.dados.set(s);
   }
 
-  sair() {
+  /** Nome no localStorage só desta pessoa: quem entrar depois no mesmo aparelho não vê o que é dela. */
+  chave = (nome: string) => `rosa-pixel-${nome}-${dono(this.dados()?.token)}`;
+
+  /** O login venceu: o rascunho fica guardado para quando a mesma pessoa voltar. */
+  expirar() {
     localStorage.removeItem(CHAVE);
     this.dados.set(null);
+  }
+
+  /** A pessoa pediu para sair: não deixa nada dela no aparelho. */
+  sair() {
+    for (const nome of [RASCUNHO, ENERGIA]) localStorage.removeItem(this.chave(nome));
+    this.expirar();
   }
 }
 
@@ -27,6 +39,15 @@ function ler(): Sessao | null {
     return JSON.parse(localStorage.getItem(CHAVE) ?? 'null');
   } catch {
     return null;
+  }
+}
+
+/** O id da pessoa, que vem dentro do token. */
+function dono(token = ''): string {
+  try {
+    return JSON.parse(atob(token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).sub ?? '';
+  } catch {
+    return '';
   }
 }
 
@@ -41,7 +62,7 @@ export const comToken: HttpInterceptorFn = (pedido, seguir) => {
   return seguir(pedido.clone({ setHeaders: { Authorization: 'Bearer ' + token } })).pipe(
     catchError((e: HttpErrorResponse) => {
       if (e.status === 401) {
-        sessao.sair();
+        sessao.expirar();
         router.navigateByUrl('/entrar');
       }
       return throwError(() => e);
